@@ -5,7 +5,16 @@ description: Susun dan pelihara docs/APP_BLUEPRINT_PROMPT.md - spesifikasi satu 
 
 # /rebuild-doc
 
-Versi skill: **4**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
+## Langkah pertama, sebelum apa pun: hanya di branch default
+
+Branch default = `git symbolic-ref --short refs/remotes/origin/HEAD` tanpa awalan `origin/`;
+kalau kosong, `main` atau `master` yang ada. Kalau branch saat ini
+(`git rev-parse --abbrev-ref HEAD`) bukan branch default, **berhenti di sini**: jangan membuat
+kunci, laporan, file, atau folder apa pun, dan sampaikan: "rebuild-doc hanya jalan di branch
+`<default>`, sekarang di `<branch>`." Status `skipped-branch`. Argumen atau permintaan apa pun
+tidak bisa melewati aturan ini.
+
+Versi skill: **5**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
 manifest dan **tidak pernah** memicu penyusunan ulang.
 
 **Penyusunan penuh hanya sekali**, saat manifest belum ada. Sesudahnya setiap eksekusi hanya
@@ -55,7 +64,7 @@ Skema `manifest.json`:
 
 ```json
 {
-  "skillVersion": 4,
+  "skillVersion": 5,
   "out": "docs/APP_BLUEPRINT_PROMPT.md",
   "branch": "nama-branch",
   "commit": "<sha lengkap yang didokumentasikan>",
@@ -98,11 +107,7 @@ pemiliknya sudah ada.
 
 ## Tahap 0. Tentukan mode
 
-0. **Hanya di branch default.** Branch default = `git symbolic-ref --short refs/remotes/origin/HEAD`
-   tanpa awalan `origin/`; kalau kosong, `main` atau `master` yang ada. Kalau branch saat ini
-   (`git rev-parse --abbrev-ref HEAD`) bukan branch default, **berhenti sebelum mengubah apa pun**
-   (tanpa kunci, tanpa laporan) dan sampaikan: "rebuild-doc hanya jalan di branch `<default>`,
-   sekarang di `<branch>`." Status `skipped-branch`. Argumen apa pun tidak bisa melewati ini.
+0. Cek branch default sudah lolos (langkah pertama di atas).
 1. Baca `git rev-parse --abbrev-ref HEAD` dan `git rev-parse HEAD`. Kalau working tree punya
    perubahan yang belum di-commit, abaikan perubahan itu: dokumen selalu menggambarkan commit.
 2. Pilih mode:
