@@ -91,6 +91,8 @@ assert "buat c.md" not in run(lines)
 # 6. pre-commit: entri ⏳ yang file-nya di-stage jadi 📦 dan prompts.md ikut di-stage; hook git terpasang
 open(os.path.join(repo, "a.js"), "w").write("x"); subprocess.run(["git", "-C", repo, "add", "a.js"], check=True)
 subprocess.run([sys.executable, S, "precommit", repo], check=True)
+assert not any("📦" in open(x).read() for x in files()), "v0.6: precommit harus diam"
+subprocess.run([sys.executable, S, "precommit-on", repo], check=True)
 blk = {f: next(open(x).read() for x in files() if f"**Files:** `{f}`" in open(x).read()) for f in ("a.js", "b.txt")}
 assert "📦 sudah di-commit" in blk["a.js"], "entri a.js tidak jadi 📦"
 assert "📦" not in blk["b.txt"], "entri b.txt (tidak di-stage) ikut berubah"

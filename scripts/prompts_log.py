@@ -371,6 +371,8 @@ def main():
                     e["branch"] = git(root, "rev-parse", "--abbrev-ref", "HEAD")
             write(root, es, git(root, "config", "user.name") or "?", stage=True)
     elif mode == "precommit":
+        pass  # v0.6: pencatatan otomatis dimatikan; git hook lama di tiap clone tetap terpasang, jadi di sini dibuat diam
+    elif mode == "precommit-on":  # ponytail: jalan lama, dipakai test; hidupkan lagi dengan memetakannya ke "precommit"
         precommit(git(sys.argv[2] if len(sys.argv) > 2 else ".", "rev-parse", "--show-toplevel"))
     elif mode in ("backfill", "gap", "sintesis", "migrate"):
         root = git(sys.argv[2], "rev-parse", "--show-toplevel")

@@ -2,6 +2,6 @@
   "name": "psg",
   "owner": { "name": "PT Pasifik Hoki Indonesia" },
   "plugins": [
-    { "name": "prompts-log", "source": "./", "description": "Catat prompt yang mengubah file ke docs/prompts/." }
+    { "name": "prompts-log", "source": "./", "description": "Dokumen rebuild project (/rebuild-doc); pencatatan prompt dimatikan sejak v0.6." }
   ]
 }

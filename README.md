@@ -1,5 +1,12 @@
 # prompts-log
 
+> **Sejak v0.6 pencatatan otomatis dimatikan.** Setelah update, plugin tidak menulis apa pun ke repo
+> (git hook `pre-commit` yang sudah terpasang dibiarkan, tapi tidak melakukan apa-apa). Entri lama di
+> `docs/prompts/` tidak dihapus. Penggantinya: `/rebuild-doc` — menyusun dan memperbarui satu dokumen
+> (`docs/APP_BLUEPRINT_PROMPT.md`) yang merepresentasikan project; hanya mau jalan di branch default repo.
+> `/prompts-on`, `/prompts-off`, dan `/prompts-backfill` dinonaktifkan (file skill diganti nama jadi `SKILL.md.disabled`;
+> kembalikan ke `SKILL.md` untuk memakainya lagi). Bagian di bawah menjelaskan perilaku v0.5.
+
 Plugin Claude Code yang mencatat otomatis setiap prompt yang mengubah file di repo git mana pun
 ke folder `docs/prompts/` di repo itu. Satu file per entri, dengan nama sesuai waktu entri (`YYYYMMDD-HHMMSS.md`).
 

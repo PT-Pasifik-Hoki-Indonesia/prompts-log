@@ -1,5 +1,5 @@
 {
   "name": "prompts-log",
-  "version": "0.5.2",
-  "description": "Catat percakapan dengan AI yang mengubah file ke docs/prompts/ di tiap repo git (matikan per repo dengan /prompts-off)."
+  "version": "0.6.0",
+  "description": "Pencatatan prompt otomatis dimatikan sejak v0.6 (catatan lama tetap ada). Berisi /rebuild-doc: satu dokumen yang merepresentasikan project, diperbarui berulang di branch default."
 }
