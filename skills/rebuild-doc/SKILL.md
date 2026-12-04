@@ -14,7 +14,7 @@ kunci, laporan, file, atau folder apa pun, dan sampaikan: "rebuild-doc hanya jal
 `<default>`, sekarang di `<branch>`." Status `skipped-branch`. Argumen atau permintaan apa pun
 tidak bisa melewati aturan ini.
 
-Versi skill: **6**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
+Versi skill: **7**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
 manifest dan **tidak pernah** memicu penyusunan ulang.
 
 **Penyusunan penuh hanya sekali**, saat manifest belum ada. Sesudahnya setiap eksekusi hanya
@@ -67,7 +67,7 @@ Skema `manifest.json`:
 
 ```json
 {
-  "skillVersion": 6,
+  "skillVersion": 7,
   "out": "docs/APP_BLUEPRINT_PROMPT.md",
   "branch": "nama-branch",
   "commit": "<sha lengkap yang didokumentasikan>",
@@ -273,6 +273,9 @@ diganti tanpa menyentuh prosa di sekitarnya.
 - Setiap temuan bug diberi ID berprefiks area (DB-1, API-14, WEB-7, MOB-3, ...) supaya tetap
   bisa dirujuk setelah dipindah ke bagian bug.
 - Bahasa prosa: bahasa tim (default Bahasa Indonesia), tanpa em-dash.
+- **Jangan menulis sha commit, tanggal eksekusi, atau skor evaluasi di dalam dokumen.** Semua itu
+  hanya di manifest dan laporan. Dokumen hanya boleh berubah kalau isi aplikasinya berubah; commit
+  yang tidak menyentuh sumber sebuah bagian tidak boleh mengubah satu baris pun di bagian itu.
 
 ## Tahapan kerja
 
