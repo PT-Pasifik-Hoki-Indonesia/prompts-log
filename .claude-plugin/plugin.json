@@ -1,5 +1,5 @@
 {
   "name": "prompts-log",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Pencatatan prompt otomatis dimatikan sejak v0.6 (catatan lama tetap ada). Berisi /rebuild-doc: satu dokumen yang merepresentasikan project, diperbarui berulang di branch default."
 }

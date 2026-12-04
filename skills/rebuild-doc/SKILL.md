@@ -14,7 +14,7 @@ kunci, laporan, file, atau folder apa pun, dan sampaikan: "rebuild-doc hanya jal
 `<default>`, sekarang di `<branch>`." Status `skipped-branch`. Argumen atau permintaan apa pun
 tidak bisa melewati aturan ini.
 
-Versi skill: **5**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
+Versi skill: **6**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
 manifest dan **tidak pernah** memicu penyusunan ulang.
 
 **Penyusunan penuh hanya sekali**, saat manifest belum ada. Sesudahnya setiap eksekusi hanya
@@ -46,10 +46,13 @@ Skill ini harus aman dijalankan tanpa ada yang menjawab pertanyaan:
 - Kegagalan satu subagent tidak menggagalkan seluruh eksekusi: bagian itu dipertahankan dari
   versi sebelumnya, ditandai basi di manifest, dan dicoba lagi pada eksekusi berikutnya.
 
-## Status yang disimpan di repo: `.rebuild-doc/`
+## Catatan kerja: `.rebuild-doc/` (tidak pernah masuk repo)
 
-Dokumen rebuild tetap satu file. Status untuk pemeliharaan disimpan terpisah, ikut di-commit
-bersama dokumen:
+Dokumen rebuild tetap satu file. Catatan untuk pemeliharaan disimpan terpisah di folder kerja
+repo, tapi **tidak pernah di-commit**: pastikan baris `.rebuild-doc/` ada di `.git/info/exclude`
+(lokal, bukan `.gitignore`; jangan mengubah `.gitignore` repo). Yang menjalankan skill
+bertanggung jawab menyimpan folder ini di luar repo; kalau hilang, eksekusi berikutnya menyusun
+penuh.
 
 ```
 .rebuild-doc/
@@ -57,14 +60,14 @@ bersama dokumen:
   brief.md          # brief bersama subagent (Tahap 1 langkah 5)
   extractors/       # skrip ekstraksi mekanis lapis C, dipakai ulang setiap eksekusi
   reports/          # laporan per eksekusi: <tanggal>-<sha pendek>.md, simpan 30 terakhir
-  lock              # hanya ada selama eksekusi; tambahkan ke .gitignore repo
+  lock              # hanya ada selama eksekusi
 ```
 
 Skema `manifest.json`:
 
 ```json
 {
-  "skillVersion": 5,
+  "skillVersion": 6,
   "out": "docs/APP_BLUEPRINT_PROMPT.md",
   "branch": "nama-branch",
   "commit": "<sha lengkap yang didokumentasikan>",
@@ -408,8 +411,8 @@ Isi laporan, dengan jujur:
 - **Klaim dokumen internal yang usang** (daftar per file).
 - File sumber yang belum terpetakan ke bagian mana pun.
 
-Kalau `commit=commit` atau `commit=pr`: commit hanya dokumen `out` dan `.rebuild-doc/` (bukan
-`lock`), dengan pesan `docs(rebuild): <mode> sampai <sha pendek>`. Jangan commit kalau status
+Kalau `commit=commit` atau `commit=pr`: commit hanya dokumen `out` (`.rebuild-doc/` tidak
+pernah ikut), dengan pesan `docs(rebuild): <mode> sampai <sha pendek>`. Jangan commit kalau status
 `noop`, `skipped-locked`, atau `failed`. Jangan pernah push ke branch utama secara langsung
 kalau aturan repo melarangnya; pakai `pr`.
 
