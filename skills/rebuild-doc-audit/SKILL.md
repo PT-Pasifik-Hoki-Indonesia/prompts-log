@@ -10,7 +10,7 @@ mahal: pencarian bug, verifikasi temuan, dan evaluasi buta. Semua aturan `/rebui
 di sini (branch default saja, jalan tanpa bertanya, kunci `.rebuild-doc/lock`, Batasan keamanan,
 Aturan penulisan, "Satu hal, satu tempat"). Baca SKILL.md `/rebuild-doc` dulu untuk aturan itu.
 
-Versi skill: **1**.
+Versi skill: **2**.
 
 Syarat: `.rebuild-doc/manifest.json` dan dokumen di `out` sudah ada, dan `commit` di manifest sama
 dengan HEAD. Kalau belum, berhenti dengan status `skipped-belum-disusun`: jalankan `/rebuild-doc`
@@ -54,7 +54,7 @@ Subagent bisa salah.
    sampel yang ditentukan (mis. 12 layar tersebar, 25+ endpoint lintas domain) dan sebut
    sampelnya. Minta:
    - Skor kesamaan per lapisan (persen) dengan rubrik yang sama setiap putaran; untuk UI
-     pisahkan "teks & struktur" vs "visual/layout".
+     nilai "alur & perilaku" dan "penempatan" (bukan visual: warna/ukuran/ikon bebas).
    - Daftar tebakan (ID, apa yang kurang, tebakannya, dampak tinggi/sedang/rendah).
    - Kerjakan ulang minimal 3 contoh hitungan dan laporkan cocok/tidak.
    - Kontradiksi (kutip teks) dan masalah kegunaan dokumen.
@@ -62,7 +62,9 @@ Subagent bisa salah.
    yang ternyata ada di bagian yang tidak ia terima bukan cacat dokumen.
 4. Tambal di `.rebuild-doc/parts/` atau ekstraktornya (bukan langsung di dokumen), lalu
    jalankan skrip gabung lagi: tebakan berdampak tinggi ditutup dengan lapis B atau C,
-   kontradiksi diselesaikan sesuai kode.
+   kontradiksi diselesaikan sesuai kode. Tambalan tetap mengikuti batas isi `/rebuild-doc`: celah
+   visual (warna, ukuran, ikon, gambar, logo) **tidak** ditambal, karena tampilan visual memang
+   dibebaskan; evaluator juga tidak menilai kemiripan visual, hanya alur dan penempatan.
 5. Ulangi dengan **agent buta baru** hanya untuk lapisan yang belum lulus, sampai: lapisan
    >= 90% dan tidak ada tebakan berdampak tinggi, **atau** naik < 5 poin dari putaran
    sebelumnya, **atau** mencapai `putaran`.

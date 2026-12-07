@@ -14,7 +14,7 @@ kunci, laporan, file, atau folder apa pun, dan sampaikan: "rebuild-doc hanya jal
 `<default>`, sekarang di `<branch>`." Status `skipped-branch`. Argumen atau permintaan apa pun
 tidak bisa melewati aturan ini.
 
-Versi skill: **8**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
+Versi skill: **9**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
 manifest dan **tidak pernah** memicu penyusunan ulang.
 
 **Hemat token adalah syarat, bukan pilihan.** Skill ini jalan terjadwal di banyak repo dengan
@@ -22,9 +22,10 @@ kuota bersama. Sejak versi 8, pencarian bug, verifikasi temuan, dan evaluasi but
 dikerjakan di sini: semuanya pindah ke skill `/rebuild-doc-audit` yang dijalankan sesuai
 kebutuhan. Skill ini hanya menyusun dan memperbarui dokumen.
 
-**Penyusunan penuh hanya sekali**, saat manifest belum ada. Sesudahnya setiap eksekusi hanya
-memperbarui bagian yang terdampak, apa pun yang terjadi (versi skill berubah, banyak file
-berubah, rebase). Mengganti isi dokumen secara total hanya lewat skill lain, bukan skill ini.
+**Penyusunan penuh hanya sekali**, saat manifest belum ada atau `format` di manifest bukan
+`spesifikasi` (dokumen gaya lama yang berisi salinan kode: disusun ulang penuh sekali ke gaya
+sekarang). Sesudahnya setiap eksekusi hanya memperbarui bagian yang terdampak, apa pun yang
+terjadi (versi skill berubah, banyak file berubah, rebase).
 
 ## Argumen (opsional)
 
@@ -71,7 +72,8 @@ Skema `manifest.json`:
 
 ```json
 {
-  "skillVersion": 7,
+  "skillVersion": 9,
+  "format": "spesifikasi",
   "out": "docs/APP_BLUEPRINT_PROMPT.md",
   "branch": "nama-branch",
   "commit": "<sha lengkap yang didokumentasikan>",
@@ -120,7 +122,8 @@ pemiliknya sudah ada.
 1. Baca `git rev-parse --abbrev-ref HEAD` dan `git rev-parse HEAD`. Kalau working tree punya
    perubahan yang belum di-commit, abaikan perubahan itu: dokumen selalu menggambarkan commit.
 2. Pilih mode:
-   - **full**: hanya kalau manifest tidak ada.
+   - **full**: hanya kalau manifest tidak ada, atau `format` bukan `spesifikasi`. Pada kasus
+     kedua, `manifest.bugs`, `scores`, dan bagian bug di dokumen dipertahankan.
    - **noop**: manifest ada dan `commit` sama dengan HEAD. Tulis laporan singkat lalu selesai.
    - **incremental**: selain itu, termasuk saat `skillVersion` beda (perbarui angkanya saja) dan
      saat banyak bagian terdampak. Kalau commit tercatat bukan leluhur HEAD (mis. setelah
@@ -129,7 +132,7 @@ pemiliknya sudah ada.
 3. Bagian terdampak = bagian yang `sources`-nya cocok dengan `git diff --name-only
    <titik pembanding>..HEAD`, ditambah bagian yang `stale: true`, ditambah **setiap bagian yang
    merujuk bagian terdampak** (cari rujukan nomor bagiannya di dokumen). Perubahan pada file
-   yang dipakai banyak area (skema data, konstanta permission, route utama, design token,
+   yang dipakai banyak area (skema data, konstanta permission, route utama,
    formatter/util bersama, versi dependensi) juga menandai semua bagian yang memakainya
    (cari import/pemakaiannya di kode, bukan menebak).
 
@@ -155,108 +158,88 @@ repo.
 
 Kamu bekerja di repo ini dan boleh membaca seluruh isinya. Susun **satu file** di lokasi `out`
 yang memungkinkan AI agent lain, **tanpa akses ke repo ini**, membangun ulang aplikasi ini
-(rebuild atau rewrite) dengan hasil **identik secara perilaku dan tampilan**: penyimpanan data,
-kontrak antarmuka, aturan bisnis, teks yang dilihat user, tampilan, data awal, deploy, dan test.
+(rebuild atau rewrite) dengan hasil **sama secara perilaku dan pengalaman pengguna**: alur,
+penempatan elemen, aturan bisnis, logika, penyimpanan data, kontrak antarmuka, teks yang dilihat
+user, data awal, deploy, dan kriteria test. **Tampilan visual (warna, ukuran, jarak, ikon,
+gambar) boleh berbeda**: AI pembangun mendesainnya sendiri.
+
+Dokumen ini adalah **prompt/spesifikasi, bukan salinan kode.** Ukuran wajar: jauh lebih kecil
+dari kodenya (sasaran <= ~10% baris kode asli). Kalau mendekati ukuran kode, ada yang salah.
 
 Kamu harus memahami project ini **seluruhnya**. Mutu dokumen diuji terpisah oleh evaluator buta
 di `/rebuild-doc-audit`.
 
 ## Prinsip
 
-### Kenapa ringkasan prosa gagal
-
-Ukuran nyata dari percobaan sebelumnya (aplikasi web + mobile, ~290 ribu baris kode):
-
-| Lapisan | Ringkasan prosa (~4 rb baris) | Prosa + kontrak + verbatim (~40 rb baris) |
-|---|---|---|
-| Skema DB & data awal | 80-85% | 92-95% |
-| Kontrak API | 45-55% | ~75% |
-| Rumus | tidak terukur | ~90% |
-| UI web | 25-35% | 60-65% (teks 85%, visual 50%) |
-| Mobile | 15-25% | ~75% (teks 90%, visual 55%) |
-| Kriteria test | tidak terukur | ~45% (hanya judul test) |
-
-Pelajarannya:
-1. **Ringkasan membuang detail yang tidak bisa ditebak**: bentuk data, teks, pesan error, rumus,
-   warna, ukuran, urutan. Setiap AI menebak dengan cara berbeda.
+1. **Ringkasan kabur membuat pembaca menebak**: bentuk data, teks penting, pesan error, rumus,
+   urutan, dan kondisi harus ditulis persis. Yang boleh hilang hanya detail visual.
 2. **Dokumen internal (README, CLAUDE.md, docs/) sering usang.** Sumber kebenaran adalah kode.
-3. **Visual tidak bisa dideskripsikan, hanya bisa disalin.** Daftar elemen tanpa ukuran, jarak,
-   bentuk, dan ikon menghasilkan layar yang berbeda.
-4. **Judul test bukan spesifikasi.** Fixture dan nilai yang diharapkan adalah spesifikasinya.
-5. **Placeholder dan rujukan kabur** ("semua kolom X", "lihat bagian bug") membuat pembaca menebak.
+3. **Penempatan dijelaskan dengan kata-kata, bukan disalin.** Susunan layar dari atas ke bawah,
+   posisi elemen penting, pengelompokan, dan perbedaan mobile/desktop cukup untuk tata letak
+   yang mirip.
+4. **Logika ditulis sebagai pseudocode + contoh**, bukan disalin dari kode: langkah, cabang,
+   rumus, lalu dikunci dengan contoh input -> output.
+5. **Judul test bukan spesifikasi.** Kriteria test ditulis sebagai daftar kasus input -> hasil
+   yang diharapkan.
+6. **Placeholder dan rujukan kabur** ("semua kolom X", "lihat bagian bug") membuat pembaca menebak.
 
 ### Tiga lapis isi
 
 | Lapis | Isi | Aturan |
 |---|---|---|
-| **A. Spesifikasi** | Produk, arsitektur, aturan bisnis, alur, urutan pembangunan | Prosa padat, setiap aturan bisa diuji, alur multi-langkah dijabarkan langkah demi langkah |
-| **B. Kontrak** | Contoh request/response semua endpoint, rumus + contoh hitungan + test vector | Contoh konkret dengan **semua field ditulis**, bukan deskripsi |
-| **C. Verbatim** | Hal yang hilang kalau diparafrasekan | **Disalin identik byte per byte dari kode**, dengan path sumber |
+| **A. Spesifikasi & UX** | Produk, arsitektur, alur pengguna, spesifikasi per layar, urutan pembangunan | Prosa padat, setiap aturan bisa diuji, alur multi-langkah dijabarkan langkah demi langkah |
+| **B. Logika & kontrak** | Pseudocode logika/aturan bisnis, contoh request/response semua endpoint, rumus + contoh hitungan | Contoh konkret dengan **semua field ditulis**, bukan deskripsi |
+| **C. Verbatim (kecil)** | Deklarasi data yang hilang kalau diparafrasekan | **Disalin identik oleh skrip**, dengan path sumber |
 
-Garis pemisahnya: **logika dideskripsikan (A) lalu dikunci dengan contoh (B); deklarasi disalin
-(C).** Deklarasi = apa pun yang berupa data atau markup, bukan algoritma.
+**Spesifikasi per layar (lapis A)**, untuk setiap layar/halaman:
+- tujuan layar dan siapa yang membukanya (route, guard);
+- susunan dari atas ke bawah; posisi elemen penting (mis. "tombol Pesan di kanan bawah kartu");
+  elemen yang dikelompokkan dalam satu kartu/panel/tab; perbedaan mobile vs desktop;
+- data yang ditampilkan dan dari endpoint mana;
+- setiap aksi pengguna -> apa yang dipanggil -> efeknya (navigasi, pesan, perubahan data);
+- keadaan kosong, memuat, error; dialog konfirmasi dan teksnya.
 
-Yang wajib masuk lapis C (kenali stack project dulu, cari padanannya, lewati yang tidak ada,
-tambahkan yang belum tercantum):
+**Pseudocode (lapis B)** untuk logika server maupun klien yang menentukan hasil:
+- aturan bisnis, perhitungan, alur multi-langkah, permission (cara izin efektif dihitung);
+- validasi dan pesan error-nya (termasuk yang hanya ada di klien);
+- format tanggal/jam/angka/mata uang, locale, zona waktu dan batas hari, pembulatan;
+- sorting/filter default, tie-break, pagination, batas jumlah;
+- nilai default, kondisi tampil/sembunyi/nonaktif, nilai turunan;
+- debounce, polling, timeout, retry, cache dan masa berlakunya;
+- pembuatan ID/nomor dokumen/slug/nama file; normalisasi input; aturan pencarian.
+Setiap rumus dan logika penentu hasil dikunci dengan minimal satu contoh input -> output persis.
 
-- Definisi penyimpanan data apa pun bentuknya + aturan yang tidak terlihat dari definisi utama
-  (index khusus, constraint, trigger, data yang di-insert oleh migrasi).
-- **Skema validasi input** setiap endpoint/perintah (mis. skema Joi/Zod/pydantic/form request).
-  Kalau framework membuang field tak dikenal, nama field yang salah tebak merusak fitur diam-diam.
-- Enum, konstanta domain, matriks permission/role, peta label/warna/ikon/urutan.
-- **Markup tampilan + style per komponen/layar**: template (HTML/Vue/JSX/Blade, dsb.) beserta
-  CSS scoped/modul, atau body view deklaratif (SwiftUI, Compose, Flutter). Bagian script/logika
-  komponen dijelaskan di lapis A/B, **kecuali logika penentu hasil di poin berikut**. Jangan
-  meringkas markup: container layout, ikon inline, dan kelas CSS harus utuh.
-- **Logika penentu hasil, di klien maupun server** (disalin verbatim, lalu dikunci dengan contoh
-  input -> output persis di lapis B):
-  - aturan validasi form dan pesan error-nya (termasuk validasi yang hanya ada di klien);
-  - format tanggal, jam, angka, mata uang, persen, ukuran file; locale yang dipakai;
-  - zona waktu: zona yang dipakai saat menyimpan, menghitung, dan menampilkan, serta batas hari;
-  - pembulatan (fungsi, jumlah desimal, kapan dibulatkan) dan presisi tipe angka;
-  - sorting dan filter default, urutan tie-break, ukuran halaman/pagination, batas jumlah;
-  - nilai default form, kondisi tampil/sembunyi/nonaktif, nilai turunan yang dihitung;
-  - debounce, polling, timeout, retry, cache dan masa berlakunya;
-  - state kosong, memuat, dan error per layar; teks dan perilaku konfirmasi;
-  - pembuatan ID, nomor urut/kode dokumen, slug, nama file hasil upload;
-  - normalisasi input (trim, huruf besar/kecil, format nomor telepon), pencarian (case,
-    partial, karakter khusus).
-- **Versi dependensi persis**: runtime (Node/PHP/Python/JDK/Xcode/SDK mobile, dari `.nvmrc`,
-  `engines`, Dockerfile, CI, dsb.), versi terpasang setiap dependensi langsung **dari lockfile**
-  (bukan rentang di manifest paket), beserta konfigurasi build/bundler/compiler/linter/CSS
-  framework (mis. vite, webpack, tsconfig, tailwind, babel, gradle). Library UI yang menentukan
-  tampilan wajib disebut versinya persis, termasuk tema/override-nya.
-- **Integrasi pihak luar** (payment, SMS/WA/email, push, storage, maps, OAuth, API mitra, webhook
-  masuk): untuk setiap panggilan keluar, method, path (host diganti placeholder), header (tanpa
-  nilai rahasia), body lengkap semua field, respons yang ditangani dan efeknya, timeout/retry;
-  untuk setiap webhook masuk, contoh payload lengkap, cara verifikasi tanda tangan, idempotensi,
-  dan pemetaan status. Kode pembentuk payload dan pemetaan status disalin verbatim.
-- **Konfigurasi di luar aplikasi yang ada di repo**: Docker/compose, konfigurasi web server
-  (nginx/Apache), pipeline CI/CD, crontab/scheduler, infrastruktur sebagai kode, skrip deploy.
-  Yang tidak ada di repo jangan ditebak: daftar sebagai "di luar repo, tidak tercatat" di bagian
-  deploy (mis. setelan server, cron di server, konfigurasi dashboard pihak luar) bila ada
-  petunjuknya di kode atau dokumen.
-- Semua teks yang dilihat user (file locale, atau yang tertanam di markup/kode).
-- Template semua keluaran (email, notifikasi di kanal apa pun, dokumen/laporan yang di-generate).
-- Design token & konfigurasi tema (warna, font, ukuran, spacing, radius, breakpoint) + CSS global.
-- **Daftar aset** (ikon, gambar, font, file HTML/JS tertanam): path, ukuran, dan isi jika teks.
-- Tabel route (server dan klien) beserta guard/middleware.
-- Data awal yang dibuat sistem (seed kanonik, data saat entitas baru lahir, setting default).
-  Bukan data demo dan bukan akun uji.
-- **File test**: fixture dan assertion (boleh salin file test utuh) + cara menyiapkan lingkungan
-  test (DB test, mock layanan luar, urutan jalan).
-- Nama environment variable (tanpa nilai).
+**Kontrak (lapis B)**: setiap endpoint dengan method, path, guard, request dan response contoh
+dengan semua field, error + pesan persis. **Integrasi pihak luar**: method, path (host jadi
+placeholder), header (tanpa nilai rahasia), body semua field, respons yang ditangani, timeout/retry,
+webhook masuk + verifikasi tanda tangan + idempotensi + pemetaan status.
+
+Yang masuk **lapis C** (hanya ini, lewati yang tidak ada di project):
+- Definisi penyimpanan data (skema/migrasi) + aturan tersembunyi (index khusus, constraint,
+  trigger, data yang di-insert migrasi). Perlu persis supaya kompatibel dengan database yang ada.
+- Skema validasi input endpoint (Joi/Zod/pydantic/form request): nama field yang salah tebak
+  merusak fitur diam-diam.
+- Enum, konstanta domain, matriks permission/role.
+- Teks yang dilihat user dari file locale/string.
+- Template keluaran (email, notifikasi, dokumen yang di-generate).
+- Tabel route (server dan klien) + guard.
+- Seed kanonik (data yang dibuat sistem, bukan data demo/akun uji).
+- Nama environment variable (tanpa nilai); versi runtime dan versi **dependensi langsung**
+  (nama + versi, bukan lockfile); konfigurasi deploy yang ada di repo (Docker, web server, CI,
+  crontab). Yang di luar repo jangan ditebak: tulis "di luar repo, tidak tercatat".
+
+**Jangan dimasukkan sama sekali**: kode style/CSS, design token, markup/template komponen,
+isi file kode utuh, logo, ikon, gambar, font, aset biner (juga tidak sebagai base64), lockfile,
+dan file test utuh. Aset cukup disebut perannya kalau perlu (mis. "logo di kiri header").
+Library UI cukup disebut nama + versinya.
 
 **Lapis C wajib lewat ekstraksi mekanis** (skrip yang menyalin file atau mem-parse
-AST/template). Agent **tidak pernah mengetik ulang** isi verbatim: itu boros token tulis dan
-rawan beda satu karakter. Agent hanya menaruh penanda di tempat blok itu harus muncul:
-`<!-- rebuild-doc:extractor <nama> -->` ... `<!-- /rebuild-doc:extractor -->` (isi di antaranya
-diisi skrip gabung). Pengecualian hanya untuk potongan pendek di dalam file yang tidak bisa
-dipisah skrip (maks ~30 baris per potongan); sebut alasannya di laporan.
-Skrip tidak boleh memotong atau melipat isi. Simpan skripnya di `.rebuild-doc/extractors/`
-supaya dipakai ulang setiap eksekusi: deterministik (input sama -> output sama), tanpa
-dependensi di luar yang sudah dipakai repo, dengan cara menjalankan tertulis di baris pertama
-skrip. Satu skrip boleh menghasilkan banyak blok (mis. satu blok per file yang cocok glob).
+AST/template). Agent **tidak pernah mengetik ulang** isi verbatim. Agent hanya menaruh penanda
+di tempat blok itu harus muncul: `<!-- rebuild-doc:extractor <nama> -->` ...
+`<!-- /rebuild-doc:extractor -->` (isi di antaranya diisi skrip gabung). Skrip tidak boleh
+memotong atau melipat isi. Simpan skripnya di `.rebuild-doc/extractors/` supaya dipakai ulang
+setiap eksekusi: deterministik, tanpa dependensi di luar yang sudah dipakai repo, dengan cara
+menjalankan tertulis di baris pertama skrip.
 
 ## Batasan keamanan (wajib)
 
@@ -291,7 +274,7 @@ skrip. Satu skrip boleh menghasilkan banyak blok (mis. satu blok per file yang c
 ### Tahap 1. Inventaris & rencana (kerjakan sendiri)
 
 1. Petakan struktur repo, stack, dan ukuran per area: baris kode, jumlah layar/komponen, jumlah
-   endpoint, jumlah migrasi, jumlah file test, file locale, aset.
+   endpoint, jumlah migrasi, jumlah file test, file locale.
 2. Baca dokumen internal sebagai **klaim yang harus diverifikasi ke kode**.
 3. Tentukan **sikap kompatibilitas data**: apakah hasil rebuild harus bisa langsung memakai
    database produksi yang ada (riwayat migrasi, nama constraint, format data harus sama), atau
@@ -300,11 +283,11 @@ skrip. Satu skrip boleh menghasilkan banyak blok (mis. satu blok per file yang c
    Tulis sikapnya di Bagian 0 dan di manifest.
 4. **Tulis ekstraktor dulu.** Untuk setiap jenis isi lapis C di repo ini, tulis skripnya di
    `.rebuild-doc/extractors/` dan jalankan sekali untuk memastikan hasilnya benar. Area yang
-   isinya murni deklarasi (migrasi/skema, file locale, aset, tabel route, versi dependensi,
-   design token, file test) **tidak diberi subagent**: bagiannya `generator: extractor:<nama>`,
+   isinya murni deklarasi (migrasi/skema, file locale, tabel route, versi dependensi, env var)
+   **tidak diberi subagent**: bagiannya `generator: extractor:<nama>`,
    prosa pengantarnya (beberapa kalimat) ditulis pengatur.
 5. Rencanakan pembagian area untuk Tahap 2. **Area kecil**: satu subagent membaca maksimal
-   ~60 file / ~8.000 baris kode dan menulis maksimal ~1.500 baris prosa (tanpa blok verbatim).
+   ~60 file / ~8.000 baris kode dan menulis maksimal ~800 baris (tanpa blok verbatim).
    Area besar dipecah: kontrak API per kelompok route, layar per kelompok fitur, mobile per
    platform atau per modul. Konteks agent yang menumpuk adalah biaya terbesar: lebih banyak
    agent kecil lebih murah daripada sedikit agent besar.
@@ -332,15 +315,14 @@ library, desktop, dsb.):
 
 | Area | Lapis A | Lapis B | Lapis C |
 |---|---|---|---|
-| Model data | tujuan entitas, relasi, field yang tidak dibaca lagi | - | definisi penyimpanan + SQL/aturan khusus migrasi |
-| Server: arsitektur | auth, permission (cara izin efektif dihitung), proses terjadwal, realtime, upload, integrasi, penanganan error nyata | - | tabel route + guard, konstanta, template keluaran, env var |
+| Model data | tujuan entitas, relasi, field yang tidak dibaca lagi | - | definisi penyimpanan + aturan khusus migrasi |
+| Server: arsitektur | auth, proses terjadwal, realtime, upload, integrasi, penanganan error nyata | pseudocode alur penting | tabel route + guard, konstanta, template keluaran, env var |
 | Kontrak antarmuka (dipecah) | - | contoh request/response **semua** endpoint, semua field, error + pesan persis | skema validasi input per endpoint |
-| Aturan bisnis & rumus | setiap aturan + alasan + "jangan"; alur multi-langkah (mis. simpan laporan) langkah demi langkah | rumus + contoh hitungan + test vector | matriks permission |
-| Web: fondasi | struktur, store, client API, layout, navigasi | - | route, design token, CSS global, util/konstanta tampilan, aset |
-| Web: layar (dipecah) | perilaku per layar: aksi -> endpoint -> efek, kondisi tampil, state | - | markup + style per komponen, teks |
-| Mobile (dipecah) | arsitektur, paritas, navigasi | perilaku per layar | body view + style, design token, string, aset, deep link |
-| Data awal & deploy | apa yang dibuat saat entitas baru lahir; pipeline, setup | - | seed kanonik terstruktur, env var |
-| Test | cara menyiapkan lingkungan test | - | fixture + assertion setiap file test |
+| Aturan bisnis & rumus | setiap aturan + alasan + "jangan" | pseudocode + contoh hitungan + test vector | matriks permission |
+| Web/mobile: fondasi | struktur, state, client API, navigasi, kerangka layout (header/sidebar/footer) | - | route klien, teks locale |
+| Web/mobile: layar (dipecah) | spesifikasi per layar (susunan, posisi, aksi -> efek, state) | pseudocode logika penentu hasil di layar | - |
+| Data awal & deploy | apa yang dibuat saat entitas baru lahir; pipeline, setup | - | seed kanonik, env var, konfigurasi deploy di repo |
+| Test | cara menyiapkan lingkungan test | daftar kasus input -> hasil yang diharapkan | - |
 
 Instruksi untuk setiap subagent (masukkan ke brief bersama):
 - Ambil dari **kode**, kutip path sumber per bagian.
@@ -362,7 +344,8 @@ Bagian bug di dokumen hanya ditulis oleh skill itu.
 ### Tahap 4. Bagian yang ditulis pengatur
 
 Tulis sendiri: Bagian 0 (cara pakai, peran AI pembangun, sikap kompatibilitas data, urutan
-prioritas jika bertentangan: aturan bisnis > kontrak & verbatim > prosa umum), Bagian 1
+prioritas jika bertentangan: aturan bisnis > kontrak & verbatim > prosa umum; tampilan visual
+bebas didesain, penempatan dan alur mengikuti spesifikasi layar), Bagian 1
 (gambaran produk, stack, terminologi kode vs UI), kebutuhan non-fungsional, dan urutan
 pembangunan per milestone dengan kriteria selesai yang merujuk ke test vector dan kriteria
 penerimaan.
@@ -380,7 +363,7 @@ utuh**: dokumennya bisa ratusan ribu baris.
    - 1. Gambaran produk, stack, terminologi
    - 2..n. Satu bagian per area (model data, server, kontrak, aturan & rumus, web, mobile, ...)
    - Kebutuhan non-fungsional, urutan pembangunan
-   - Data awal, deploy, test (lingkungan + fixture + assertion)
+   - Data awal, deploy, test (lingkungan + daftar kasus input -> hasil)
    - Bagian terakhir: daftar bug, **disalin apa adanya dari dokumen versi sebelumnya** (milik
      `/rebuild-doc-audit`). Belum ada: satu kalimat "Belum diaudit." tanpa isi lain.
 2. Skrip mengisi setiap penanda ekstraktor dengan hasil skripnya, menurunkan level heading
@@ -419,7 +402,7 @@ Isi laporan, dengan jujur:
 - Mode dan alasannya, commit lama -> baru, daftar bagian yang diperbarui dan yang gagal/basi.
 - Path dokumen, jumlah baris dan ukuran, rasio baris kode asli : baris dokumen (mode full).
 - Skor evaluasi buta terakhir dari manifest (kalau pernah diaudit), dan bug yang perlu audit ulang.
-- Blok verbatim yang diketik agent (pengecualian lapis C) beserta alasannya.
+- Rasio baris dokumen : baris kode asli (sasaran <= ~10%); kalau lebih, sebut bagian terbesar.
 - Sisa celah dan alasannya; temuan [PERLU KEPUTUSAN] (baru dulu).
 - **Klaim dokumen internal yang usang** (daftar per file).
 - File sumber yang belum terpetakan ke bagian mana pun.
@@ -431,8 +414,8 @@ kalau aturan repo melarangnya; pakai `pr`.
 
 ## Catatan kejujuran tentang "100%"
 
-Satu file spesifikasi tidak bisa menjamin hasil identik per baris kode. Targetnya identik secara
-perilaku dan tampilan. Lapis C dan evaluasi buta (di `/rebuild-doc-audit`) adalah cara mendekatinya. Yang tetap
+Satu file spesifikasi tidak bisa menjamin hasil identik per baris kode. Targetnya sama secara
+perilaku, alur, dan penempatan; tampilan visual sengaja dibebaskan. Lapis C dan evaluasi buta (di `/rebuild-doc-audit`) adalah cara mendekatinya. Yang tetap
 tidak bisa dijamin disebut di laporan akhir, jangan diklaim 100%.
 
 Kalau tujuan sebenarnya adalah cadangan (aplikasi harus bisa dipulihkan persis), yang dijaga
