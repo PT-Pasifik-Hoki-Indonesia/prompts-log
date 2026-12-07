@@ -1,6 +1,6 @@
 ---
 name: rebuild-doc
-description: Susun dan pelihara docs/APP_BLUEPRINT_PROMPT.md - spesifikasi satu file yang memungkinkan AI agent tanpa akses repo membangun ulang aplikasi ini dengan perilaku dan tampilan setara 1:1, diukur dengan evaluasi buta. Bisa dijalankan berulang (mis. cron harian), hanya di branch default repo - hanya bagian yang terdampak commit baru yang diperbarui. Pakai saat user minta dokumen rebuild/rewrite, "prompt untuk membangun ulang app", atau /rebuild-doc.
+description: Susun dan pelihara docs/APP_BLUEPRINT_PROMPT.md - spesifikasi satu file yang memungkinkan AI agent tanpa akses repo membangun ulang aplikasi ini dengan perilaku dan tampilan setara 1:1 (evaluasi buta dan audit bug terpisah di /rebuild-doc-audit). Bisa dijalankan berulang (mis. cron harian), hanya di branch default repo - hanya bagian yang terdampak commit baru yang diperbarui. Pakai saat user minta dokumen rebuild/rewrite, "prompt untuk membangun ulang app", atau /rebuild-doc.
 ---
 
 # /rebuild-doc
@@ -14,8 +14,13 @@ kunci, laporan, file, atau folder apa pun, dan sampaikan: "rebuild-doc hanya jal
 `<default>`, sekarang di `<branch>`." Status `skipped-branch`. Argumen atau permintaan apa pun
 tidak bisa melewati aturan ini.
 
-Versi skill: **7**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
+Versi skill: **8**. Naikkan angka ini setiap kali isi skill berubah. Versi hanya dicatat di
 manifest dan **tidak pernah** memicu penyusunan ulang.
+
+**Hemat token adalah syarat, bukan pilihan.** Skill ini jalan terjadwal di banyak repo dengan
+kuota bersama. Sejak versi 8, pencarian bug, verifikasi temuan, dan evaluasi buta **tidak**
+dikerjakan di sini: semuanya pindah ke skill `/rebuild-doc-audit` yang dijalankan sesuai
+kebutuhan. Skill ini hanya menyusun dan memperbarui dokumen.
 
 **Penyusunan penuh hanya sekali**, saat manifest belum ada. Sesudahnya setiap eksekusi hanya
 memperbarui bagian yang terdampak, apa pun yang terjadi (versi skill berubah, banyak file
@@ -24,8 +29,6 @@ berubah, rebase). Mengganti isi dokumen secara total hanya lewat skill lain, buk
 ## Argumen (opsional)
 
 - `out=<path>`: lokasi dokumen hasil. Default `docs/APP_BLUEPRINT_PROMPT.md`.
-- `putaran=<n>`: maksimal putaran evaluasi buta. Default 4 untuk penyusunan pertama, 1 untuk
-  pembaruan.
 - `commit=none|commit|pr`: default `none` (hanya menulis file). `commit` membuat commit di branch
   aktif; `pr` membuat branch `rebuild-doc/<tanggal>` dan pull request. Ikuti aturan commit repo.
 
@@ -58,7 +61,8 @@ penuh.
 .rebuild-doc/
   manifest.json     # status (lihat skema di bawah)
   brief.md          # brief bersama subagent (Tahap 1 langkah 5)
-  extractors/       # skrip ekstraksi mekanis lapis C, dipakai ulang setiap eksekusi
+  extractors/       # skrip ekstraksi mekanis lapis C + skrip gabung, dipakai ulang setiap eksekusi
+  parts/            # satu file per bagian hasil subagent (prosa + penanda ekstraktor)
   reports/          # laporan per eksekusi: <tanggal>-<sha pendek>.md, simpan 30 terakhir
   lock              # hanya ada selama eksekusi
 ```
@@ -90,6 +94,8 @@ Skema `manifest.json`:
   "bugs": { "DB-1": { "label": "[PERILAKU ASLI]", "verified": true, "source": "path:baris" } }
 }
 ```
+
+`scores` dan `bugs` hanya ditulis oleh `/rebuild-doc-audit`. Skill ini mempertahankan isinya.
 
 `sources` memakai pola glob. Setiap file sumber yang relevan harus masuk ke **tepat satu**
 bagian (bagian pemiliknya). File yang cocok dengan dua bagian atau lebih: persempit glob sampai
@@ -133,16 +139,16 @@ Mode **incremental**:
 - Susun ulang hanya bagian terdampak lewat subagent (Tahap 2), dengan masukan tambahan: diff
   commit untuk file sumbernya dan isi bagian versi sebelumnya. Bagian itu ditulis ulang utuh
   dari kode; diff hanya penunjuk apa yang berubah.
-- Verifikasi bug hanya untuk bagian terdampak (Tahap 3); bug di bagian lain dipertahankan.
+- Bagian bug di dokumen dipertahankan apa adanya. Bug di `manifest.bugs` yang `source`-nya
+  menunjuk file yang berubah dicatat di laporan sebagai "perlu audit ulang"; tidak diverifikasi.
 - Bagian 0-1 dan urutan pembangunan disesuaikan bila ada fitur/modul baru.
 - File baru dimasukkan ke bagian pemiliknya (aturan "tepat satu bagian"); file yang dihapus
   dibuang dari dokumen beserta isinya.
-- **Selalu jalankan Tahap 5 langkah 3-5 ke seluruh dokumen** (rujukan, cek dobel, cek akhir),
+- **Selalu jalankan skrip gabung (Tahap 5) ke seluruh dokumen** (rujukan, cek dobel, cek akhir),
   bukan hanya ke bagian terdampak: nomor bagian bisa bergeser dan rujukan lama bisa basi.
-- Evaluasi buta (Tahap 6) hanya untuk lapisan yang punya bagian terdampak, 1 putaran.
-- Perbarui `commit`, `updatedAtCommit`, dan `scores` di manifest.
+- Perbarui `commit` dan `updatedAtCommit` di manifest.
 
-Mode **full**: jalankan Tahap 1-7 seluruhnya, lalu tulis manifest baru. Hanya terjadi sekali per
+Mode **full**: jalankan Tahap 1, 2, 4, 5, 7, lalu tulis manifest baru. Hanya terjadi sekali per
 repo.
 
 ## Tugas
@@ -152,8 +158,8 @@ yang memungkinkan AI agent lain, **tanpa akses ke repo ini**, membangun ulang ap
 (rebuild atau rewrite) dengan hasil **identik secara perilaku dan tampilan**: penyimpanan data,
 kontrak antarmuka, aturan bisnis, teks yang dilihat user, tampilan, data awal, deploy, dan test.
 
-Kamu harus memahami project ini **seluruhnya**. Yang tidak tahu apa-apa hanya evaluator buta di
-Tahap 6, dan itu disengaja untuk menguji hasilmu.
+Kamu harus memahami project ini **seluruhnya**. Mutu dokumen diuji terpisah oleh evaluator buta
+di `/rebuild-doc-audit`.
 
 ## Prinsip
 
@@ -241,13 +247,16 @@ tambahkan yang belum tercantum):
   test (DB test, mock layanan luar, urutan jalan).
 - Nama environment variable (tanpa nilai).
 
-**Utamakan ekstraksi mekanis** untuk lapis C (skrip yang menyalin file atau mem-parse AST/template),
-bukan salin manual. Skrip tidak boleh memotong atau melipat isi. Simpan skripnya di
-`.rebuild-doc/extractors/` supaya dipakai ulang setiap eksekusi: deterministik (input sama ->
-output sama), tanpa dependensi di luar yang sudah dipakai repo, dengan cara menjalankan tertulis
-di baris pertama skrip. Blok hasil ekstraktor ditandai di dokumen dengan komentar
-`<!-- rebuild-doc:extractor <nama> -->` ... `<!-- /rebuild-doc:extractor -->` supaya bisa
-diganti tanpa menyentuh prosa di sekitarnya.
+**Lapis C wajib lewat ekstraksi mekanis** (skrip yang menyalin file atau mem-parse
+AST/template). Agent **tidak pernah mengetik ulang** isi verbatim: itu boros token tulis dan
+rawan beda satu karakter. Agent hanya menaruh penanda di tempat blok itu harus muncul:
+`<!-- rebuild-doc:extractor <nama> -->` ... `<!-- /rebuild-doc:extractor -->` (isi di antaranya
+diisi skrip gabung). Pengecualian hanya untuk potongan pendek di dalam file yang tidak bisa
+dipisah skrip (maks ~30 baris per potongan); sebut alasannya di laporan.
+Skrip tidak boleh memotong atau melipat isi. Simpan skripnya di `.rebuild-doc/extractors/`
+supaya dipakai ulang setiap eksekusi: deterministik (input sama -> output sama), tanpa
+dependensi di luar yang sudah dipakai repo, dengan cara menjalankan tertulis di baris pertama
+skrip. Satu skrip boleh menghasilkan banyak blok (mis. satu blok per file yang cocok glob).
 
 ## Batasan keamanan (wajib)
 
@@ -289,20 +298,35 @@ diganti tanpa menyentuh prosa di sekitarnya.
    boleh mulai dari skema baru. Pakai nilai di manifest kalau ada. Kalau belum ada, jangan
    bertanya: pakai default `kompatibel-db-produksi` dan catat sebagai [PERLU KEPUTUSAN].
    Tulis sikapnya di Bagian 0 dan di manifest.
-4. Rencanakan pembagian area untuk Tahap 2. **Satu subagent menangani maksimal ~3.000-5.000 baris
-   output.** Area besar dipecah: kontrak API per kelompok route, layar per kelompok fitur,
-   mobile per platform atau per modul.
-5. Tulis **brief bersama** untuk subagent ke `.rebuild-doc/brief.md`: salin bagian Prinsip,
-   Batasan keamanan, dan Aturan penulisan dari skill ini, ditambah instruksi subagent di Tahap 2.
-6. Susun daftar bagian manifest (`id`, `title`, `sources`, `generator`, `evalLayer`) dari rencana
+4. **Tulis ekstraktor dulu.** Untuk setiap jenis isi lapis C di repo ini, tulis skripnya di
+   `.rebuild-doc/extractors/` dan jalankan sekali untuk memastikan hasilnya benar. Area yang
+   isinya murni deklarasi (migrasi/skema, file locale, aset, tabel route, versi dependensi,
+   design token, file test) **tidak diberi subagent**: bagiannya `generator: extractor:<nama>`,
+   prosa pengantarnya (beberapa kalimat) ditulis pengatur.
+5. Rencanakan pembagian area untuk Tahap 2. **Area kecil**: satu subagent membaca maksimal
+   ~60 file / ~8.000 baris kode dan menulis maksimal ~1.500 baris prosa (tanpa blok verbatim).
+   Area besar dipecah: kontrak API per kelompok route, layar per kelompok fitur, mobile per
+   platform atau per modul. Konteks agent yang menumpuk adalah biaya terbesar: lebih banyak
+   agent kecil lebih murah daripada sedikit agent besar.
+6. Tulis **brief bersama** untuk subagent ke `.rebuild-doc/brief.md`: salin bagian Prinsip,
+   Batasan keamanan, dan Aturan penulisan dari skill ini, ditambah instruksi subagent di Tahap 2
+   dan daftar nama ekstraktor yang tersedia (nama + blok apa yang dihasilkannya).
+7. Susun daftar bagian manifest (`id`, `title`, `sources`, `generator`, `evalLayer`) dari rencana
    area ini. Setiap subagent bertanggung jawab atas satu atau beberapa bagian. Periksa dengan
-   mencocokkan semua file repo ke semua glob: setiap file sumber harus punya tepat satu
-   bagian pemilik (lihat "Satu hal, satu tempat").
+   mencocokkan semua file repo ke semua glob **lewat skrip, bukan membaca**: setiap file sumber
+   harus punya tepat satu bagian pemilik (lihat "Satu hal, satu tempat").
 
 ### Tahap 2. Penyusunan paralel (pakai subagent kalau tersedia)
 
+Subagent memakai model sesi (jangan diturunkan ke model yang lebih kecil): hematnya datang dari
+cara kerja di bawah, bukan dari model. Jalankan paralel, maksimal ~5 sekaligus.
+
 Setiap subagent membaca brief bersama, membaca kode areanya **secara penuh**, dan menulis ke
-file sementara sendiri (tidak membaca file subagent lain; tidak membaca dokumen versi lama, kecuali di mode incremental di mana ia menerima bagian miliknya sendiri dari versi sebelumnya).
+`.rebuild-doc/parts/<id bagian>.md` (tidak membaca file subagent lain; tidak membaca dokumen
+versi lama, kecuali di mode incremental di mana ia menerima bagian miliknya sendiri dari versi
+sebelumnya). **Tulis ke file sedikit demi sedikit** setelah tiap kelompok file selesai dibaca,
+jangan menumpuk seluruh hasil di percakapan lalu menulis sekali di akhir. Jawaban akhir subagent
+ke pengatur cukup satu baris (path file + jumlah baris), bukan isinya.
 Contoh pembagian untuk aplikasi server + web + mobile; sesuaikan dengan bentuk project (CLI,
 library, desktop, dsb.):
 
@@ -320,24 +344,20 @@ library, desktop, dsb.):
 
 Instruksi untuk setiap subagent (masukkan ke brief bersama):
 - Ambil dari **kode**, kutip path sumber per bagian.
-- Kalau dokumen internal bertentangan dengan kode, ikuti kode dan catat klaim yang usang.
-- Akhiri file dengan `## Kemungkinan bug`: ID berprefiks area, temuan, bukti `path:baris`, usulan
-  perbaikan. Pisahkan **temuan keamanan** di subbagian sendiri. Jangan perbaiki kodenya.
+- Kalau dokumen internal bertentangan dengan kode, ikuti kode dan catat klaim yang usang di
+  baris terakhir file (`<!-- usang: ... -->`), bukan di jawaban.
+- **Jangan mengetik ulang isi verbatim**: taruh penanda ekstraktor (lihat lapis C). Butuh blok
+  yang belum ada ekstraktornya: tulis penanda dengan nama baru + satu baris
+  `<!-- perlu-ekstraktor: <glob/aturan> -->`; pengatur yang membuat skripnya.
+- **Jangan mencari atau menulis bug.** Perilaku aneh tetap dideskripsikan apa adanya sebagai
+  perilaku aplikasi. Pencarian bug ada di `/rebuild-doc-audit`.
 - Rujukan ke bagian lain memakai nama area (mis. "lihat area Aturan bisnis, rumus skor");
-  pengatur mengubahnya jadi nomor bagian saat penggabungan.
+  skrip gabung mengubahnya jadi nomor bagian.
 
-### Tahap 3. Verifikasi temuan
+### Tahap 3. (dipindah)
 
-Subagent bisa salah. Sebelum diberi label final:
-1. Kumpulkan semua temuan bug. Verifikasi **semua temuan keamanan dan semua bug** ke kode
-   (sendiri atau lewat subagent verifikator yang diberi daftar temuan + akses repo). Temuan
-   yang terbukti salah dihapus. Yang belum sempat diverifikasi ditandai "(belum diverifikasi)".
-2. Tujuan dokumen adalah hasil yang **sama dengan aslinya**, jadi semua bug diberi label
-   **[PERILAKU ASLI]**: rebuild meniru persis, termasuk bug-nya. Bagian bug tetap mencatat
-   setiap bug beserta **usulan perbaikan** sebagai informasi, dengan kalimat tegas bahwa AI
-   pembangun tidak menerapkannya. Perbaikan dikerjakan sesudah rebuild terbukti sama, sebagai
-   perubahan terpisah. Temuan keamanan diperlakukan sama, tapi juga dilaporkan paling atas di
-   laporan eksekusi.
+Pencarian bug, verifikasi temuan, dan label [PERILAKU ASLI] dikerjakan `/rebuild-doc-audit`.
+Bagian bug di dokumen hanya ditulis oleh skill itu.
 
 ### Tahap 4. Bagian yang ditulis pengatur
 
@@ -347,9 +367,13 @@ prioritas jika bertentangan: aturan bisnis > kontrak & verbatim > prosa umum), B
 pembangunan per milestone dengan kriteria selesai yang merujuk ke test vector dan kriteria
 penerimaan.
 
-### Tahap 5. Penggabungan
+### Tahap 5. Penggabungan (lewat skrip, pengatur tidak membaca dokumen utuh)
 
-1. Urutan dokumen:
+Tulis skrip `.rebuild-doc/extractors/gabung.*` (sekali, dipakai ulang setiap eksekusi). Pengatur
+hanya membaca keluaran skrip (ringkasan masalah), **tidak pernah membaca dokumen hasil secara
+utuh**: dokumennya bisa ratusan ribu baris.
+
+1. Urutan dokumen (skrip menyambung `parts/` dan bagian tulisan pengatur):
    - 0. Cara pakai, peran, kompatibilitas, prioritas
    - **Daftar isi + peta baca per milestone** (bagian mana yang dibuka untuk milestone apa).
      Wajib: dokumen lengkap biasanya terlalu besar untuk dibaca sekaligus.
@@ -357,43 +381,28 @@ penerimaan.
    - 2..n. Satu bagian per area (model data, server, kontrak, aturan & rumus, web, mobile, ...)
    - Kebutuhan non-fungsional, urutan pembangunan
    - Data awal, deploy, test (lingkungan + fixture + assertion)
-   - Bagian terakhir: daftar bug yang ditiru persis + usulan perbaikan yang tidak diterapkan
-     (dipindah dari setiap area, ID dipertahankan)
-2. Turunkan level heading tiap bagian supaya penomoran konsisten; abaikan baris `#` di dalam
-   blok kode.
-3. **Tulis ulang semua rujukan** setelah bagian dipindah: nama area -> nomor bagian, "Kemungkinan
-   bug" -> "Bagian <n>, <ID>". Lalu grep sisa rujukan kabur ("lihat bagian", "di atas", "di
-   bawah", "Kemungkinan bug", path file repo) dan perbaiki.
-4. Cek akhir: jumlah ``` genap; tidak ada em-dash **di luar** blok kode; pola kredensial (grep
-   `password=`, `secret`, `api_key`, `eyJ`, `sk_`, `BEGIN PRIVATE`, IP address, domain email
-   perusahaan) diperiksa manual satu per satu; tidak ada placeholder `semua kolom` / `dst`.
-5. Cek dobel: tidak ada path sumber yang dikutip sebagai blok verbatim lebih dari sekali, tidak
-   ada endpoint (method + path), tabel, komponen, atau rumus yang dijabarkan di dua bagian, dan
-   tidak ada dua heading yang membahas fitur yang sama. Yang dobel: pertahankan di bagian
-   pemiliknya, ganti yang lain dengan rujukan nomor bagian.
+   - Bagian terakhir: daftar bug, **disalin apa adanya dari dokumen versi sebelumnya** (milik
+     `/rebuild-doc-audit`). Belum ada: satu kalimat "Belum diaudit." tanpa isi lain.
+2. Skrip mengisi setiap penanda ekstraktor dengan hasil skripnya, menurunkan level heading
+   tiap bagian supaya penomoran konsisten (abaikan baris `#` di dalam blok kode), dan membuat
+   daftar isi.
+3. Skrip menulis ulang rujukan nama area -> nomor bagian, lalu melaporkan sisa rujukan kabur
+   ("lihat bagian", "di atas", "di bawah", path file repo di luar blok verbatim) beserta baris
+   dan bagiannya. Pengatur memperbaiki hanya baris yang dilaporkan, di file `parts/` sumbernya,
+   lalu menjalankan skrip lagi.
+4. Cek akhir oleh skrip: jumlah ``` genap; tidak ada em-dash **di luar** blok kode; pola
+   kredensial (`password=`, `secret`, `api_key`, `eyJ`, `sk_`, `BEGIN PRIVATE`, IP address,
+   domain email perusahaan) dilaporkan per baris lalu diperiksa pengatur satu per satu; tidak
+   ada placeholder `semua kolom` / `dst`; tidak ada penanda ekstraktor yang kosong.
+   Nilai rahasia yang ternyata ter-hardcode di kode dimasukkan ke daftar penyamaran di skrip
+   gabung (diganti placeholder setiap eksekusi, karena ekstraktor akan menyalinnya lagi).
+5. Cek dobel oleh skrip: path sumber yang dikutip sebagai blok verbatim lebih dari sekali,
+   endpoint (method + path) atau heading yang muncul di dua bagian. Yang dobel: pertahankan di
+   bagian pemiliknya, ganti yang lain dengan rujukan nomor bagian.
 
-### Tahap 6. Evaluasi buta (wajib, berulang)
+### Tahap 6. (dipindah)
 
-1. Pecah dokumen per lapisan penilaian: DB & data awal, server & aturan, kontrak antarmuka, UI
-   web, mobile, deploy & test (sesuaikan dengan project). Setiap file evaluator berisi Bagian 0-1,
-   daftar isi, bagian areanya, **dan bagian lain yang dirujuk areanya** (mis. evaluator server
-   juga menerima kontrak API dan bagian bug). Taruh di folder terisolasi.
-2. Jalankan satu **agent baru** per lapisan dengan instruksi keras: hanya boleh membaca file-nya,
-   tidak boleh membuka repo atau web. File besar: baca fondasi penuh, lalu baca penuh sampel
-   yang ditentukan (mis. 12 layar tersebar, 25+ endpoint lintas domain) dan sebut sampelnya.
-   Minta:
-   - Skor kesamaan per lapisan (persen) dengan rubrik yang sama setiap putaran; untuk UI pisahkan
-     "teks & struktur" vs "visual/layout".
-   - Daftar tebakan (ID, apa yang kurang, tebakannya, dampak tinggi/sedang/rendah).
-   - Kerjakan ulang minimal 3 contoh hitungan dan laporkan cocok/tidak.
-   - Kontradiksi (kutip teks) dan masalah kegunaan dokumen.
-3. **Verifikasi setiap temuan evaluator ke kode.** Evaluator bisa salah baca, dan kekurangan yang
-   ternyata ada di bagian yang tidak ia terima bukan cacat dokumen.
-4. Tambal dokumen: tebakan berdampak tinggi ditutup dengan lapis B atau C, kontradiksi
-   diselesaikan sesuai kode.
-5. Ulangi dengan **agent buta baru** sampai: semua lapisan >= 90% dan tidak ada tebakan
-   berdampak tinggi, **atau** dua putaran berturut-turut naik < 5 poin, **atau** mencapai
-   `putaran`.
+Evaluasi buta dikerjakan `/rebuild-doc-audit`, dijalankan sesuai kebutuhan, bukan setiap eksekusi.
 
 ### Tahap 7. Laporan eksekusi
 
@@ -402,14 +411,15 @@ laporan terakhir), lalu sampaikan ringkasannya di akhir jawaban. Baris pertama l
 satu baris status yang mudah dibaca mesin:
 
 ```
-STATUS: noop|incremental|full|skipped-locked|skipped-branch|failed  BRANCH: <branch>  COMMIT: <sha pendek>  SECTIONS: <jumlah diperbarui>/<total>  SECURITY: <jumlah temuan keamanan baru>
+STATUS: noop|incremental|full|skipped-locked|skipped-branch|failed  BRANCH: <branch>  COMMIT: <sha pendek>  SECTIONS: <jumlah diperbarui>/<total>  SECURITY: <jumlah rahasia ter-hardcode yang ditemukan>
 ```
 
 Isi laporan, dengan jujur:
-- **Temuan keamanan yang terverifikasi, paling atas dan terpisah**, ditandai baru/lama.
+- **Rahasia yang ditemukan tersalin atau ter-hardcode di kode, paling atas dan terpisah.**
 - Mode dan alasannya, commit lama -> baru, daftar bagian yang diperbarui dan yang gagal/basi.
 - Path dokumen, jumlah baris dan ukuran, rasio baris kode asli : baris dokumen (mode full).
-- Skor evaluasi buta per lapisan, dibandingkan dengan eksekusi sebelumnya dari manifest.
+- Skor evaluasi buta terakhir dari manifest (kalau pernah diaudit), dan bug yang perlu audit ulang.
+- Blok verbatim yang diketik agent (pengecualian lapis C) beserta alasannya.
 - Sisa celah dan alasannya; temuan [PERLU KEPUTUSAN] (baru dulu).
 - **Klaim dokumen internal yang usang** (daftar per file).
 - File sumber yang belum terpetakan ke bagian mana pun.
@@ -422,7 +432,7 @@ kalau aturan repo melarangnya; pakai `pr`.
 ## Catatan kejujuran tentang "100%"
 
 Satu file spesifikasi tidak bisa menjamin hasil identik per baris kode. Targetnya identik secara
-perilaku dan tampilan. Lapis C dan evaluasi buta berulang adalah cara mendekatinya. Yang tetap
+perilaku dan tampilan. Lapis C dan evaluasi buta (di `/rebuild-doc-audit`) adalah cara mendekatinya. Yang tetap
 tidak bisa dijamin disebut di laporan akhir, jangan diklaim 100%.
 
 Kalau tujuan sebenarnya adalah cadangan (aplikasi harus bisa dipulihkan persis), yang dijaga

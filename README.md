@@ -4,6 +4,8 @@
 > (git hook `pre-commit` yang sudah terpasang dibiarkan, tapi tidak melakukan apa-apa). Entri lama di
 > `docs/prompts/` tidak dihapus. Penggantinya: `/rebuild-doc` — menyusun dan memperbarui satu dokumen
 > (`docs/APP_BLUEPRINT_PROMPT.md`) yang merepresentasikan project; hanya mau jalan di branch default repo.
+> Sejak v0.7 pencarian bug, verifikasi, dan evaluasi buta dipisah ke `/rebuild-doc-audit` (mahal, jalankan
+> sesuai kebutuhan); `/rebuild-doc` hanya menyusun dokumen supaya hemat token.
 > `/prompts-on`, `/prompts-off`, dan `/prompts-backfill` dinonaktifkan (file skill diganti nama jadi `SKILL.md.disabled`;
 > kembalikan ke `SKILL.md` untuk memakainya lagi). Bagian di bawah menjelaskan perilaku v0.5.
 
